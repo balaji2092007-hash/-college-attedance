@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Attendance Register</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { 
+    font-family: Arial; 
+    background: #800080; /* Purple background */
+    padding: 10px; 
+    color: white;
+}
+
+/* Glassmorphism Header Theme */
+.college-header-container {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: center;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+}
+
+.college-main-title {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    color: #ffffff;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+}
+
+.dept-subtitle {
+    font-size: 18px;
+    font-weight: 600;
+    color: #f1c40f; /* Gold color for contrast */
+    margin-bottom: 5px;
+    text-transform: capitalize;
+}
+
+.attendance-title {
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 300;
+    letter-spacing: 3px;
+    color: #ecf0f1;
+    border-top: 1px solid rgba(255,255,255,0.2);
+    display: inline-block;
+    padding-top: 5px;
+}
+
+.top-bar { text-align:center; margin-bottom:10px; }
+table { width:100%; border-collapse:collapse; font-size:12px; margin-top:10px; color:black; background:white; }
+th,td { border:1px solid #999; padding:5px; text-align:center; vertical-align:middle;}
+th { background:#2c3e50; color:white; }
+button { font-size:11px; margin:2px; padding:4px 8px; }
+input, select { padding:4px; margin:3px; }
+.P { color:#2ecc71; font-weight:bold; }
+.A { color:#e74c3c; font-weight:bold; }
+.D { color:#555; font-weight:bold; }
+.summary { font-size:11px; text-align:left; }
+.locked { background:#eee; pointer-events:none; }
+
+/* Button colors */
+.all-present-btn { background-color: #2ecc71; color:white; border:none; border-radius:4px; cursor:pointer;}
+.all-absent-btn { background-color: #e74c3c; color:white; border:none; border-radius:4px; cursor:pointer;}
+.lock-btn { background-color:#f39c12; color:white; border:none; border-radius:4px; cursor:pointer;}
+.edit-btn { background-color:#3498db; color:white; border:none; border-radius:4px; cursor:pointer;}
+.free-btn { background-color:#7f8c8d; color:white; border:none; border-radius:4px; cursor:pointer;}
+.eng-btn { background-color:#9b59b6; color:white; border:none; border-radius:4px; cursor:pointer;}
+.timetable { font-size:12px; font-weight:bold; background:#ecf0f1; }
+</style>
+</head>
+
+<body>
+
+<div class="college-header-container">
+    <div class="college-main-title">ST. JOSEPH'S COLLEGE (AUTONOMOUS) TRICHY</div>
+    <div class="dept-subtitle">Department of Computer Science</div>
+    <div class="attendance-title">Students Attendance</div>
+</div>
+
+<div class="top-bar">
+Date:
+<input type="date" id="attDate" onchange="onDateChange()">
+
+Day Order:
+<select id="dayOrder" onchange="updateTimeTable()">
+  <option value="">--Select--</option>
+  <option value="A">A</option>
+  <option value="B">B</option>
+  <option value="C">C</option>
+  <option value="D">D</option>
+  <option value="E">E</option>
+  <option value="F">F</option>
+</select>
+
+<button onclick="submitAttendance()">Submit</button>
+<button onclick="loadAttendance()">Load</button>
+<br><br>
+Load History:
+<select id="historySelect" onchange="loadHistory()">
+  <option value="">-- Select Date --</option>
+</select>
+<br><br>
+<button onclick="combinedMonthlyReport()">Combined Monthly Report</button>
+</div>
+
+<div id="combinedReport"></div>
+
+<table id="attTable">
+<tr>
+<th>Roll No</th>
+<th id="hr1">Hr 1</th>
+<th id="hr2">Hr 2</th>
+<th id="hr3">Hr 3</th>
+<th id="hr4">Hr 4</th>
+<th id="hr5">Hr 5</th>
+</tr>
+</table>
+
+<script>
+const HOURS = 5;
+const rollNumbers=[501,502,503,504,505,506,509,510,511,512,513,514,515,516,517,518,519,520,521,523,524,525,526,527,528,529,530,531,532,533,534,537,538,539,540,541,542,543,544,545,546,547,548,549,550,552,553,554,555,556,557,560,562,563,564,565];
+const table=document.getElementById("attTable");
+let hourLocked=Array(HOURS+1).fill(false);
+
+const timetableSubjects = {
+    A:["DSA","HE","Tamil","English","Maths"],
+    B:["LAB","LAB","LAB","Tamil","English"],
+    C:["English","Python","Maths","Python","DSA"],
+    D:["Maths","Tamil","EVS","Maths","DSA"],
+    E:["Python","DSA","Maths","Tamil","English"],
+    F:["Python","HE","EVS","English","Maths"]
+};
+
+const allSubjects=["DSA","HE","Tamil","English","Maths","Python","EVS","LAB"];
+
+function updateTimeTable(){
+    const day = document.getElementById("dayOrder").value;
+    if(timetableSubjects[day]){
+        for(let h=1;h<=HOURS;h++){
+            document.getElementById("hr"+h).innerHTML = `Hr ${h}: ${timetableSubjects[day][h-1]}`;
+        }
+    } else {
+        for(let h=1;h<=HOURS;h++){
+            document.getElementById("hr"+h).innerHTML = `Hr ${h}`;
+        }
+    }
+}
+
+rollNumbers.forEach(r=>{
+ let row=table.insertRow();
+ row.insertCell().innerText=r;
+ for(let h=1;h<=HOURS;h++){
+  row.insertCell().innerHTML=`<span class="P">P</span><br>
+  <button type="button" onclick="toggleAttendance(this,${h})">A</button>`;
+ }
+});
+
+let sr=table.insertRow();
+sr.insertCell().innerHTML="<b>Summary</b>";
+for(let h=1;h<=HOURS;h++){
+ sr.insertCell().innerHTML=`
+ <div id="summary${h}" class="summary">—</div>
+ <button type="button" class="all-absent-btn" onclick="markAllAbsent(${h})">All Absent</button>
+ <button type="button" class="all-present-btn" onclick="markAllPresent(${h})">All Present</button>
+ <button type="button" class="free-btn" onclick="markFreeHour(${h})">Free</button>
+ <button type="button" class="lock-btn" onclick="lockHour(${h})">Lock</button>
+ <button type="button" class="edit-btn" onclick="editHour(${h})">Edit</button>
+ <br>
+ <button type="button" class="eng-btn" onclick="markENG(${h})">ENG</button>`;
+}
+
+function toggleAttendance(btn,h){
+ if(hourLocked[h]) return alert("Hour locked. Click Edit.");
+ let td = btn.parentElement;
+ let span = td.querySelector("span");
+ if(!span) return;
+ span.textContent = span.textContent==="A"?"P":"A";
+ span.className = span.textContent==="A"?"A":"P";
+ updateSummary();
+}
+
+function markAllAbsent(h){
+ if(hourLocked[h]) return;
+ for(let i=1;i<=rollNumbers.length;i++){
+  let s=table.rows[i].cells[h].querySelector("span");
+  s.textContent="A"; s.className="A";
+ }
+ updateSummary();
+}
+
+function markAllPresent(h){
+ if(hourLocked[h]) return;
+ for(let i=1;i<=rollNumbers.length;i++){
+  let s=table.rows[i].cells[h].querySelector("span");
+  s.textContent="P"; 
+  s.className="P";
+ }
+ updateSummary();
+}
+
+function markFreeHour(h){
+ if(hourLocked[h]) return;
+ for(let i=1;i<=rollNumbers.length;i++){
+  let s=table.rows[i].cells[h].querySelector("span");
+  s.textContent="–"; s.className="D";
+ }
+ updateSummary();
+}
+
+function markENG(h){
+ for(let i=1;i<=rollNumbers.length;i++){
+  let s=table.rows[i].cells[h].querySelector("span");
+  s.textContent="ENG"; s.className="D";
+ }
+ updateSummary();
+}
+
+function lockHour(h){
+ hourLocked[h]=true;
+ for(let i=1;i<=rollNumbers.length;i++)
+  table.rows[i].cells[h].classList.add("locked");
+}
+
+function editHour(h){
+ let p = prompt("Enter edit password:");
+ if(p!=="sjc123") return alert("Wrong password");
+ hourLocked[h]=false;
+ for(let i=1;i<=rollNumbers.length;i++)
+  table.rows[i].cells[h].classList.remove("locked");
+}
+
+function updateSummary(){
+ for(let h=1;h<=HOURS;h++){
+  let a=[];
+  for(let i=1;i<=rollNumbers.length;i++){
+   let val = table.rows[i].cells[h].querySelector("span").textContent;
+   if(val==="A") a.push(table.rows[i].cells[0].innerText);
+  }
+  let summary=document.getElementById("summary"+h);
+  summary.innerHTML=a.length?`Absent: ${a.join(", ")}<br>Total: ${a.length}`:"Absent: NIL | Total: 0";
+ }
+}
+
+function submitAttendance(){
+ if(!attDate.value){ alert("Select date first"); return; }
+ let key="att_"+attDate.value;
+ let data={rows:{}};
+ for(let i=1;i<=rollNumbers.length;i++){
+  let r=table.rows[i].cells[0].innerText;
+  data.rows[r]=[];
+  for(let h=1;h<=HOURS;h++)
+   data.rows[r].push(table.rows[i].cells[h].querySelector("span").textContent);
+ }
+ data.dayOrder = document.getElementById("dayOrder").value;
+ localStorage.setItem(key,JSON.stringify(data));
+ alert("Attendance Submitted for " + attDate.value);
+ populateHistory();
+}
+
+function loadAttendance(){
+ if(!attDate.value) return;
+ let key="att_"+attDate.value;
+ let data=JSON.parse(localStorage.getItem(key));
+ for(let i=1;i<=rollNumbers.length;i++){
+  for(let h=1;h<=HOURS;h++){
+   let s=table.rows[i].cells[h].querySelector("span");
+   s.textContent="P"; s.className="P";
+  }
+ }
+ hourLocked.fill(false);
+ if(!data) return;
+ if(data.dayOrder) document.getElementById("dayOrder").value = data.dayOrder;
+ updateTimeTable();
+ for(let i=1;i<=rollNumbers.length;i++){
+  let r=table.rows[i].cells[0].innerText;
+  if(data.rows[r]){
+   for(let h=1;h<=HOURS;h++){
+    let v=data.rows[r][h-1];
+    let s=table.rows[i].cells[h].querySelector("span");
+    s.textContent=v;
+    s.className=v==="A"?"A":v==="ENG"?"D":v==="–"?"D":"P";
+   }
+  }
+ }
+ updateSummary();
+ enableControls();
+}
+
+function enableControls(){
+ let d=attDate.value;
+ document.querySelectorAll("#attTable button").forEach(b=>b.disabled=!d);
+}
+
+function populateHistory(){
+  const historySelect = document.getElementById("historySelect");
+  historySelect.innerHTML = `<option value="">-- Select Date --</option>`;
+  for(let i=0;i<localStorage.length;i++){
+    let key = localStorage.key(i);
+    if(key.startsWith("att_")){
+      let date = key.replace("att_","");
+      let option = document.createElement("option");
+      option.value=date; option.textContent=date;
+      historySelect.appendChild(option);
+    }
+  }
+}
+function loadHistory(){
+ let date=document.getElementById("historySelect").value;
+ if(!date) return;
+ attDate.value=date;
+ loadAttendance();
+}
+
+function combinedMonthlyReport(){
+    if(!attDate.value){ alert("Select any date in the month"); return; }
+    let selectedDate = new Date(attDate.value);
+    let month = selectedDate.getMonth();
+    let year = selectedDate.getFullYear();
+    
+    let report = {};
+    rollNumbers.forEach(r=>{
+        report[r]={total:0};
+        allSubjects.forEach(sub => report[r][sub]=0);
+    });
+    
+    for(let i=0;i<localStorage.length;i++){
+        let key = localStorage.key(i);
+        if(key.startsWith("att_")){
+            let d = new Date(key.replace("att_",""));
+            if(d.getMonth()===month && d.getFullYear()===year){
+                let data = JSON.parse(localStorage.getItem(key));
+                let dayOrder = data.dayOrder;
+                if(!timetableSubjects[dayOrder]) continue;
+                rollNumbers.forEach(r=>{
+                    if(data.rows[r]){
+                        for(let h=0;h<HOURS;h++){
+                            if(data.rows[r][h]==="A"){
+                                report[r].total++;
+                                let subject = timetableSubjects[dayOrder][h];
+                                report[r][subject]++;
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    }
+    
+    let html = `<table><tr><th>Roll No</th><th>Total Absent Hours</th>`;
+    allSubjects.forEach(sub => html += `<th>${sub}</th>`);
+    html += `</tr>`;
+    
+    rollNumbers.forEach(r=>{
+        html += `<tr><td>${r}</td><td>${report[r].total}</td>`;
+        allSubjects.forEach(sub => html += `<td>${report[r][sub]}</td>`);
+        html += `</tr>`;
+    });
+    html += `</table>`;
+    
+    document.getElementById("combinedReport").innerHTML = html;
+}
+
+document.querySelectorAll("#attTable button").forEach(b=>b.disabled=true);
+function onDateChange(){ enableControls(); loadAttendance(); }
+populateHistory();
+</script>
+
+</body>
+</html>
